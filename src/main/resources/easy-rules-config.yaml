@@ -1,0 +1,69 @@
+# Easy Rules 配置示例
+# 支持声明式规则定义
+
+# 规则组配置
+rule-groups:
+  - name: "基础限购规则组"
+    description: "基础的用户和商品限购规则"
+    logic-type: "AND"
+    priority: 10
+    
+  - name: "VIP用户规则组"  
+    description: "VIP用户的特殊限购规则"
+    logic-type: "AND"
+    priority: 5
+    
+  - name: "秒杀活动规则组"
+    description: "秒杀活动的特殊限制规则"
+    logic-type: "AND"
+    priority: 3
+
+# 规则模板配置
+rule-templates:
+  - name: "用户限购模板"
+    condition: "context.userId != null && context.quantity > 0"
+    actions:
+      - "redisCounter.checkUserLimit(context.userId, context.productId, context.quantity)"
+    description: "用户维度限购规则模板"
+    
+  - name: "商品限购模板"
+    condition: "context.productId != null && context.quantity > 0"  
+    actions:
+      - "redisCounter.checkProductLimit(context.productId, context.quantity)"
+    description: "商品维度限购规则模板"
+    
+  - name: "时间限购模板"
+    condition: "context.purchaseTime != null"
+    actions:
+      - "redisCounter.checkTimeLimit(context.userId, context.productId, context.purchaseTime, context.quantity)"
+    description: "时间维度限购规则模板"
+
+# MVEL表达式配置
+mvel-config:
+  # 支持的变量类型
+  variables:
+    - name: "context"
+      type: "java.util.Map"
+    - name: "redisCounter"  
+      type: "com.example.limit.service.RedisCounterService"
+    - name: "ruleEngine"
+      type: "com.example.limit.rule.PurchaseRuleEngine"
+      
+  # 函数定义
+  functions:
+    - name: "isNewUser"
+      expression: "context.isNewUser != null && context.isNewUser == true"
+    - name: "isVipUser"  
+      expression: "context.userLevel != null && (context.userLevel == 'VIP' || context.userLevel == 'SVIP')"
+    - name: "isActivityTime"
+      expression: "context.activityId != null && context.purchaseTime.isAfter(activityStartTime) && context.purchaseTime.isBefore(activityEndTime)"
+
+# 规则引擎配置
+rules-engine:
+  name: "purchaseRulesEngine"
+  parameters:
+    skipOnFirstAppliedRule: false
+    skipOnFirstFailedRule: false  
+    skipOnFirstNonTriggeredRule: false
+    priorityThreshold: 10
+    rulePriorityThreshold: 5
